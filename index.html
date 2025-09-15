@@ -1,0 +1,608 @@
+<!-- index.html -->
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>이모티콘 만들기 🎨</title>
+  <meta name="description" content="유치원 아이들과 함께 하는 이모티콘(표정) 만들기 놀이" />
+  <style>
+    /* ===== 디자인 토큰(Design Tokens) ===== */
+    :root{
+      --bg: #f9fbff;
+      --panel: #ffffff;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --brand: #ff8a00;   /* 따뜻한 주황 */
+      --brand-2:#5ac8fa;  /* 밝은 하늘 */
+      --ok: #22c55e;
+      --warn:#f59e0b;
+      --danger:#ef4444;
+
+      --face-yellow: #FFD85E;
+      --face-pink:   #FFB1C8;
+      --face-mint:   #B8F1E8;
+      --face-lime:   #D9F99D;
+
+      --radius-xl: 18px;
+      --shadow-s: 0 2px 10px rgba(0,0,0,.06);
+      --shadow-m: 0 12px 30px rgba(0,0,0,.12);
+      --focus: 0 0 0 4px rgba(90,200,250,.45);
+    }
+    @media (prefers-color-scheme: dark){
+      :root{ --bg:#0f172a; --panel:#111827; --ink:#e5e7eb; --muted:#94a3b8; }
+    }
+    *{ box-sizing:border-box }
+    html,body{ height:100% }
+    body{
+      margin:0; background:var(--bg); color:var(--ink);
+      font: 500 16px/1.4 system-ui, -apple-system, "Noto Sans KR", Segoe UI, Roboto, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+    a{ color:inherit }
+    .app{
+      max-width:1200px; margin-inline:auto; padding:16px; gap:16px;
+      display:grid; grid-template-columns:1fr; grid-auto-rows:min-content;
+    }
+    header{
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:12px 16px; background:var(--panel); border-radius:var(--radius-xl); box-shadow:var(--shadow-s);
+      position:sticky; top:0; z-index:5;
+    }
+    header h1{ font-size:20px; margin:0; display:flex; align-items:center; gap:10px }
+    header small{ color:var(--muted); font-weight:600 }
+    .wrap{
+      display:grid; gap:16px;
+      grid-template-columns:1fr; align-items:start;
+    }
+    @media (min-width: 900px){
+      .wrap{ grid-template-columns: 1fr 1fr; }
+    }
+
+    /* 미리보기 카드 */
+    .stage{
+      background:var(--panel); border-radius:var(--radius-xl); box-shadow:var(--shadow-m);
+      padding:16px; display:grid; gap:12px;
+    }
+    .canvas-box{
+      aspect-ratio:1/1; border-radius:var(--radius-xl);
+      background:linear-gradient(135deg,#e0f2fe 0%, #fef3c7 100%); /* 기본 배경 */
+      display:grid; place-items:center; position:relative; overflow:hidden;
+    }
+    .svg-host{ width:100%; height:100% }
+    .helper{
+      display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;
+    }
+    .helper .hint{ color:var(--muted); font-size:14px }
+    .sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+    .live{ position:absolute; left:-9999px }
+
+    /* 컨트롤 카드 */
+    .panel{
+      background:var(--panel); border-radius:var(--radius-xl); box-shadow:var(--shadow-s);
+      padding:16px; display:grid; gap:14px;
+    }
+    .group{ display:grid; gap:10px }
+    .group h2{ font-size:18px; margin:0 0 2px; display:flex; align-items:center; gap:8px }
+    .choices{ display:grid; grid-template-columns: repeat(6, minmax(40px,1fr)); gap:8px }
+    @media (min-width: 700px){ .choices{ grid-template-columns: repeat(8, minmax(44px,1fr)); } }
+
+    /* 버튼 스타일 */
+    button, .chip{
+      border:0; background:#f3f4f6; color:#111827;
+      padding:10px; border-radius:12px; cursor:pointer; font-size:16px; font-weight:700;
+      box-shadow:inset 0 -2px rgba(0,0,0,.08);
+      transition: transform .06s ease, background .2s ease, box-shadow .2s ease, filter .2s ease;
+    }
+    button:hover, .chip:hover{ filter:brightness(1.03) }
+    button:active{ transform: translateY(1px) }
+    button:focus-visible{ outline:none; box-shadow:var(--focus) }
+    .choice{ aspect-ratio:1/1; display:grid; place-items:center; font-size:22px }
+    .choice[aria-pressed="true"]{ background:#fff6e8; box-shadow:0 0 0 3px rgba(255,138,0,.35) inset }
+    .swatch{
+      width:100%; height:100%; border-radius:10px; border:2px solid rgba(0,0,0,.06);
+    }
+    .bar{ display:flex; gap:8px; flex-wrap:wrap }
+    .bar button{ display:flex; align-items:center; gap:8px }
+    .primary{ background:linear-gradient(180deg,#ffcf99,#ffad50); }
+    .success{ background:linear-gradient(180deg,#b9fbc0,#34d399); }
+    .danger{  background:linear-gradient(180deg,#fecaca,#f87171); }
+    .ghost{ background:#eef2ff; }
+    .toggle[aria-pressed="true"]{ background:#dbeafe }
+    .small{ font-size:14px; padding:8px 10px; font-weight:600 }
+
+    /* 콘페티 */
+    .confetti{ position:absolute; inset:0; pointer-events:none; overflow:hidden }
+    .piece{
+      position:absolute; width:10px; height:14px; opacity:.9;
+      animation: fall 900ms ease-in forwards;
+      border-radius:3px;
+    }
+    @keyframes fall{
+      0%{ transform: translateY(-20px) rotate(0deg) }
+      100%{ transform: translateY(120%) rotate(600deg) }
+    }
+
+    /* 안내 푸터 */
+    footer{
+      color:var(--muted); text-align:center; font-size:14px; padding:12px;
+    }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <h1>🎨 이모티콘 만들기 <small>얼굴·눈·입·배경을 골라요</small></h1>
+    <div class="bar" role="toolbar" aria-label="빠른 동작">
+      <button id="btnRandom" class="primary" aria-label="랜덤으로 만들기 (주사위)">🎲 랜덤</button>
+      <button id="btnSave" class="success" aria-label="이미지로 저장">💾 저장</button>
+      <button id="btnReset" class="ghost" aria-label="처음으로 초기화">↺ 초기화</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- 미리보기 -->
+    <section class="stage" aria-labelledby="previewTitle">
+      <h2 id="previewTitle" class="sr-only">미리보기</h2>
+      <div class="canvas-box" id="bgBox" role="img" aria-label="이모티콘 미리보기 영역">
+        <!-- 축하 콘페티 -->
+        <div class="confetti" id="confetti"></div>
+
+        <!-- SVG 이모티콘 -->
+        <svg class="svg-host" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <filter id="faceShadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="rgba(0,0,0,.15)"/>
+            </filter>
+          </defs>
+          <!-- 배경 가이드(보이지 않음) -->
+          <g id="emoji" transform="translate(256,256)">
+            <!-- 얼굴 -->
+            <g id="face"></g>
+            <!-- 눈 -->
+            <g id="eyes"></g>
+            <!-- 입 -->
+            <g id="mouth"></g>
+          </g>
+        </svg>
+      </div>
+      <div class="helper">
+        <div class="hint">도움말: 버튼은 키보드 <kbd>Tab</kbd>으로 이동, <kbd>Enter</kbd>로 선택할 수 있어요.</div>
+        <div class="bar">
+          <button id="btnSound" class="toggle small" aria-pressed="true" aria-label="소리 켜기/끄기">🔊 소리 켜짐</button>
+          <button id="btnContrast" class="toggle small" aria-pressed="false" aria-label="고대비 모드 켜기">🌓 고대비</button>
+          <button id="btnInfo" class="small" aria-label="사용 안내 보기">ℹ️ 안내</button>
+        </div>
+      </div>
+      <p class="sr-only live" aria-live="polite" id="live">준비되었습니다.</p>
+    </section>
+
+    <!-- 컨트롤 패널 -->
+    <section class="panel" aria-label="선택 패널">
+      <!-- 얼굴 모양/색 -->
+      <div class="group" aria-label="얼굴 모양">
+        <h2>1) 얼굴 모양</h2>
+        <div class="choices" id="faceChoices" role="group" aria-label="얼굴 모양 선택">
+          <!-- 버튼은 JS로 채움 -->
+        </div>
+      </div>
+
+      <!-- 눈 -->
+      <div class="group" aria-label="눈 고르기">
+        <h2>2) 눈</h2>
+        <div class="choices" id="eyeChoices" role="group" aria-label="눈 선택"></div>
+      </div>
+
+      <!-- 입 -->
+      <div class="group" aria-label="입 고르기">
+        <h2>3) 입</h2>
+        <div class="choices" id="mouthChoices" role="group" aria-label="입 선택"></div>
+      </div>
+
+      <!-- 배경 -->
+      <div class="group" aria-label="배경 고르기">
+        <h2>4) 배경</h2>
+        <div class="choices" id="bgChoices" role="group" aria-label="배경 색/무늬 선택"></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>ⓒ 즐거운 표정 놀이 · 오프라인에서도 작동 · 저장은 PNG로 내려받을 수 있어요.</footer>
+</div>
+
+<script>
+/* ============================================================
+   이모티콘 만들기 – 바닐라 JS
+   - SVG 파츠 조합 (얼굴, 눈, 입)
+   - 배경 스와치 선택, 랜덤, 저장(PNG), 초기화
+   - 접근성(ARIA, 라이브 영역), 키보드 사용성, 로컬 저장
+   - 재미 요소: 소리(WebAudio), 진동, 콘페티
+   ============================================================ */
+
+/* ---------- 유틸 ---------- */
+const $ = (sel, root=document) => root.querySelector(sel);
+const $$ = (sel, root=document) => [...root.querySelectorAll(sel)];
+const live = (msg) => { const el = $('#live'); el.textContent = msg; };
+const clamp = (n,min,max) => Math.max(min, Math.min(max, n));
+const rand = (n) => Math.floor(Math.random()*n);
+
+/* ---------- 오디오(간단 효과음) ---------- */
+let audioOn = true;
+let actx;
+function beep({type='sine', freq=660, dur=0.12, vol=0.08}={}){
+  if(!audioOn) return;
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime;
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t+dur);
+  }catch(e){ /* 오디오 생성 실패 시 무시 */ }
+}
+function successJingle(){
+  if(!audioOn) return;
+  const seq = [660, 880, 990, 1320];
+  seq.forEach((f,i)=> setTimeout(()=>beep({freq:f, dur:0.09, vol:0.06}), i*90));
+}
+
+/* ---------- 진동(모바일) ---------- */
+function vib(ms=20){ if('vibrate' in navigator) navigator.vibrate(ms); }
+
+/* ---------- 콘페티 ---------- */
+function burstConfetti(){
+  const box = $('#confetti');
+  for(let i=0;i<20;i++){
+    const p = document.createElement('div');
+    p.className='piece';
+    const colors = ['#ff6b6b','#ffd93d','#6bcB77','#4d96ff','#f15bb5','#00c2ff'];
+    p.style.background = colors[i%colors.length];
+    p.style.left = (10 + Math.random()*80) + '%';
+    p.style.top = '-10px';
+    p.style.animationDelay = (Math.random()*0.2)+'s';
+    p.style.transform = `translateY(-20px) rotate(${Math.random()*360}deg)`;
+    box.appendChild(p);
+    setTimeout(()=> p.remove(), 1200);
+  }
+}
+
+/* ---------- 데이터(파츠 정의) ---------- */
+const faces = [
+  {name:'동그라미', color:'var(--face-yellow)', draw:(g)=> {
+    g.innerHTML = '';
+    const c = mk('circle',{cx:0, cy:0, r:170, fill: 'var(--face-yellow)', filter:'url(#faceShadow)'});
+    g.appendChild(c);
+  }},
+  {name:'말랑 네모', color:'var(--face-pink)', draw:(g)=> {
+    g.innerHTML = '';
+    const r = mk('rect',{x:-170,y:-170,width:340,height:340,rx:70,fill:'var(--face-pink)', filter:'url(#faceShadow)'});
+    g.appendChild(r);
+  }},
+  {name:'콩(빈)', color:'var(--face-mint)', draw:(g)=> {
+    g.innerHTML = '';
+    const p = mk('path',{d:'M-150,-80 C-200,-180,120,-220,160,-60 C200,100,40,180,-100,160 C-180,150,-120,0,-150,-80 Z', fill:'var(--face-mint)', filter:'url(#faceShadow)'});
+    g.appendChild(p);
+  }},
+  {name:'물방울', color:'var(--face-lime)', draw:(g)=> {
+    g.innerHTML = '';
+    const p = mk('path',{d:'M0,-170 C90,-170,160,-90,160,0 C160,90,90,170,0,170 C-90,170,-160,90,-160,0 C-160,-90,-90,-170,0,-170 Z M0,-190 Q-10,-260,0,-280 Q10,-260,0,-190 Z', fill:'var(--face-lime)', filter:'url(#faceShadow)'});
+    g.appendChild(p);
+  }}
+];
+
+const eyesList = [
+  {name:'도트', draw:(g)=>{ g.innerHTML=''; g.append(
+    mk('circle',{cx:-70,cy:-20,r:14,fill:'#222'}),
+    mk('circle',{cx: 70,cy:-20,r:14,fill:'#222'})
+  )}},
+  {name:'웃는 눈', draw:(g)=>{ g.innerHTML=''; g.append(
+    mk('path',{d:'M-100,-20 q30,-30 60,0', stroke:'#222', 'stroke-width':16, fill:'none', 'stroke-linecap':'round'}),
+    mk('path',{d:'M 40,-20 q30,-30 60,0', stroke:'#222', 'stroke-width':16, fill:'none', 'stroke-linecap':'round'})
+  )}},
+  {name:'반달', draw:(g)=>{ g.innerHTML=''; g.append(
+    mk('path',{d:'M-90,-10 a26,20 0 1,1 52,0', fill:'#222'}),
+    mk('path',{d:'M 38,-10 a26,20 0 1,1 52,0', fill:'#222'})
+  )}},
+  {name:'윙크', draw:(g)=>{ g.innerHTML=''; g.append(
+    mk('circle',{cx:-70,cy:-15,r:12,fill:'#222'}),
+    mk('path',{d:'M 45,-15 h50', stroke:'#222','stroke-width':14,'stroke-linecap':'round',fill:'none'})
+  )}},
+  {name:'별 눈', draw:(g)=>{ g.innerHTML=''; g.append(
+    star(-70,-10,12,5,'#f59e0b','#222'),
+    star( 70,-10,12,5,'#f59e0b','#222')
+  )}},
+];
+
+const mouths = [
+  {name:'미소', draw:(g)=>{ g.innerHTML=''; g.append(
+    mk('path',{d:'M-80,40 q80,80 160,0', stroke:'#222','stroke-width':16,fill:'none','stroke-linecap':'round'})
+  )}},
+  {name:'활짝', draw:(g)=>{ g.innerHTML=''; g.append(
+    mk('path',{d:'M-100,35 q100,120 200,0', fill:'#f43f5e', stroke:'#222','stroke-width':10}),
+    mk('path',{d:'M-85,45 q85,80 170,0', fill:'#fecaca'})
+  )}},
+  {name:'오! 놀람', draw:(g)=>{ g.innerHTML=''; g.append(
+    mk('circle',{cx:0,cy:60,r:26, fill:'#222'})
+  )}},
+  {name:'메롱', draw:(g)=>{ g.innerHTML=''; g.append(
+    mk('path',{d:'M-80,50 q80,80 160,0', stroke:'#222','stroke-width':16,fill:'none','stroke-linecap':'round'}),
+    mk('rect',{x:-8,y:64,width:16,height:30,rx:6,fill:'#f43f5e', stroke:'#222','stroke-width':4})
+  )}},
+  {name:'찡그림', draw:(g)=>{ g.innerHTML=''; g.append(
+    mk('path',{d:'M-80,90 q80,-80 160,0', stroke:'#222','stroke-width':16,fill:'none','stroke-linecap':'round'})
+  )}},
+];
+
+const backgrounds = [
+  {name:'하늘+햇살', css:'linear-gradient(135deg,#e0f2fe 0%, #fef3c7 100%)'},
+  {name:'분홍 구름', css:'linear-gradient(135deg,#ffe4e6,#fbcfe8)'},
+  {name:'초록 잔디', css:'linear-gradient(135deg,#dcfce7,#bbf7d0)'},
+  {name:'보라 라일락', css:'linear-gradient(135deg,#ede9fe,#d8b4fe)'},
+  {name:'노랑 캔디', css:'linear-gradient(135deg,#fef9c3,#fde68a)'},
+  {name:'하양', css:'#ffffff'},
+  {name:'연회색', css:'#f3f4f6'},
+  {name:'하늘', css:'#e0f2fe'},
+];
+
+/* ---------- DOM 참조 ---------- */
+const faceG = $('#face');
+const eyesG = $('#eyes');
+const mouthG = $('#mouth');
+const bgBox = $('#bgBox');
+
+/* ---------- 생성 헬퍼 ---------- */
+function mk(tag, attrs={}){
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for(const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+function star(cx,cy,r,points,fill,stroke){
+  const g = mk('g'); const o = [];
+  const r2 = r*2.2;
+  for(let i=0;i<points*2;i++){
+    const ang = (Math.PI/points)*i;
+    const rad = (i%2? r : r2);
+    o.push([cx + Math.cos(ang)*rad, cy + Math.sin(ang)*rad]);
+  }
+  const d = 'M'+o.map(p=>p.join(',')).join(' L ')+' Z';
+  g.appendChild(mk('path',{d, fill, stroke, 'stroke-width':4, 'stroke-linejoin':'round'}));
+  return g;
+}
+
+/* ---------- 상태 ---------- */
+const state = {
+  face: 0, eyes: 0, mouth: 0, bg: 0
+};
+
+/* ---------- UI 생성 ---------- */
+function makeChoiceButtons(container, items, group, onPick){
+  items.forEach((item,idx)=>{
+    const btn = document.createElement('button');
+    btn.className = 'choice';
+    btn.type = 'button';
+    btn.setAttribute('role','button');
+    btn.setAttribute('aria-pressed','false');
+    btn.dataset.index = idx;
+    btn.title = item.name;
+
+    // 미니 미리보기(이모지/그림문자)
+    if(group==='face'){ btn.textContent = ['⭕','🟥','🫘','💧'][idx] || '🙂'; }
+    else if(group==='eyes'){ btn.textContent = ['· ·','∩ ∩','◡ ◡','• —','★ ★'][idx] || '👀'; }
+    else if(group==='mouth'){ btn.textContent = ['⌣','ᴖᴥᴖ','◍','ᵕ','︶'][idx] || '👄'; }
+    else if(group==='bg'){
+      const sw = document.createElement('div'); sw.className='swatch';
+      sw.style.background = item.css; btn.appendChild(sw);
+    }
+
+    btn.setAttribute('aria-label', `${group} ${item.name} 선택`);
+    btn.addEventListener('click', ()=>{
+      onPick(idx);
+      vib(15); beep({freq: 520 + Math.random()*200, dur:0.08});
+      setPressed(container, idx);
+    });
+    container.appendChild(btn);
+  });
+  setPressed(container, 0);
+}
+function setPressed(container, idx){
+  $$('.choice', container).forEach((b,i)=> b.setAttribute('aria-pressed', i===idx ? 'true':'false'));
+}
+
+/* ---------- 렌더러 ---------- */
+function render(){
+  // 얼굴
+  faces[state.face].draw(faceG);
+  // 눈
+  eyesList[state.eyes].draw(eyesG);
+  // 입
+  mouths[state.mouth].draw(mouthG);
+  // 배경
+  bgBox.style.background = backgrounds[state.bg].css;
+  // 저장
+  saveLocal();
+}
+
+/* ---------- 로컬 저장 ---------- */
+const LS_KEY = 'emoji-builder-v1';
+function saveLocal(){
+  try{
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+  }catch(e){ /* 저장 실패 무시(용량/프라이빗 모드) */ }
+}
+function loadLocal(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return;
+    const s = JSON.parse(raw);
+    ['face','eyes','mouth','bg'].forEach(k=>{
+      if(Number.isInteger(s[k])) state[k] = clamp(s[k],0,(k==='face'?faces.length: k==='eyes'?eyesList.length: k==='mouth'?mouths.length: backgrounds.length)-1);
+    });
+  }catch(e){ /* 파싱 실패 시 무시 */ }
+}
+
+/* ---------- PNG 저장 ---------- */
+async function savePNG(){
+  // SVG를 문자열로 직렬화 → Canvas에 그리기 → toDataURL 다운로드
+  const svg = $('.svg-host');
+  const clone = svg.cloneNode(true);
+  // 배경을 함께 저장하기 위해 별도의 캔버스에 배경 먼저 칠함
+  const size = 1024; // 저장 크기
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // CSS 배경 반영
+  await paintBackground(ctx, size, size, bgBox.style.background);
+
+  // SVG 그리기
+  const xml = new XMLSerializer().serializeToString(clone);
+  const svgBlob = new Blob([xml], {type:'image/svg+xml;charset=utf-8'});
+  const url = URL.createObjectURL(svgBlob);
+  await new Promise((res,rej)=>{
+    const img = new Image();
+    img.onload = ()=>{ ctx.drawImage(img,0,0,size,size); URL.revokeObjectURL(url); res(); };
+    img.onerror = rej;
+    img.src = url;
+  });
+
+  const a = document.createElement('a');
+  a.download = 'emoji.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+  successJingle(); burstConfetti(); live('PNG로 저장했어요.');
+}
+
+/* 배경 페인팅: 단색 또는 그라디언트 텍스트를 캔버스에 적용 */
+async function paintBackground(ctx, w, h, css){
+  if(!css || css.startsWith('#') || css.startsWith('rgb')){
+    ctx.fillStyle = css || '#ffffff';
+    ctx.fillRect(0,0,w,h);
+    return;
+  }
+  // linear-gradient(θ, color1, color2) 단순 파서
+  const m = css.match(/linear-gradient\(([^,]+),\s*([^,]+),\s*([^)]+)\)/i);
+  if(m){
+    const angle = m[1].includes('deg') ? parseFloat(m[1]) : 0;
+    const c1 = m[2].trim(); const c2 = m[3].trim();
+    const rad = angle * Math.PI/180;
+    const x = Math.cos(rad), y = Math.sin(rad);
+    const x0 = (0.5 - x/2)*w, y0 = (0.5 - y/2)*h;
+    const x1 = (0.5 + x/2)*w, y1 = (0.5 + y/2)*h;
+    const g = ctx.createLinearGradient(x0,y0,x1,y1);
+    g.addColorStop(0, c1); g.addColorStop(1, c2);
+    ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+  }else{
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,w,h);
+  }
+}
+
+/* ---------- 랜덤 ---------- */
+function randomize(){
+  state.face = rand(faces.length);
+  state.eyes = rand(eyesList.length);
+  state.mouth = rand(mouths.length);
+  state.bg = rand(backgrounds.length);
+  syncPressed();
+  render();
+  burstConfetti();
+  live('무작위로 새 표정을 만들었어요!');
+}
+
+/* ---------- 초기화 ---------- */
+function resetAll(){
+  state.face = 0; state.eyes = 0; state.mouth = 0; state.bg = 0;
+  syncPressed(); render();
+  live('처음 상태로 돌아갔어요.');
+}
+
+/* ---------- UI 동기화 ---------- */
+function syncPressed(){
+  setPressed($('#faceChoices'), state.face);
+  setPressed($('#eyeChoices'), state.eyes);
+  setPressed($('#mouthChoices'), state.mouth);
+  setPressed($('#bgChoices'), state.bg);
+}
+
+/* ---------- 이벤트 바인딩 & 초기화 ---------- */
+function init(){
+  // 버튼 목록 생성
+  makeChoiceButtons($('#faceChoices'), faces, 'face', (i)=>{ state.face=i; render(); live(`얼굴: ${faces[i].name}`); });
+  makeChoiceButtons($('#eyeChoices'), eyesList, 'eyes', (i)=>{ state.eyes=i; render(); live(`눈: ${eyesList[i].name}`); });
+  makeChoiceButtons($('#mouthChoices'), mouths, 'mouth', (i)=>{ state.mouth=i; render(); live(`입: ${mouths[i].name}`); });
+  makeChoiceButtons($('#bgChoices'), backgrounds, 'bg', (i)=>{ state.bg=i; render(); live(`배경: ${backgrounds[i].name}`); });
+
+  // 빠른 동작
+  $('#btnRandom').addEventListener('click', ()=> randomize());
+  $('#btnSave').addEventListener('click', ()=> savePNG());
+  $('#btnReset').addEventListener('click', ()=> resetAll());
+
+  // 토글류
+  $('#btnSound').addEventListener('click', (e)=>{
+    audioOn = !audioOn;
+    e.currentTarget.setAttribute('aria-pressed', String(audioOn));
+    e.currentTarget.textContent = audioOn ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
+    if(audioOn) beep();
+  });
+
+  $('#btnContrast').addEventListener('click', (e)=>{
+    const on = e.currentTarget.getAttribute('aria-pressed') === 'true';
+    e.currentTarget.setAttribute('aria-pressed', String(!on));
+    document.body.style.filter = on ? 'contrast(1)' : 'contrast(1.15) saturate(1.05)';
+  });
+
+  $('#btnInfo').addEventListener('click', ()=>{
+    alert([
+      '이모티콘 만들기 안내',
+      '① 얼굴 모양, ② 눈, ③ 입, ④ 배경을 순서대로 골라요.',
+      '무작위(🎲) 버튼으로 깜짝 표정을 만들 수 있어요!',
+      '저장(💾)을 누르면 PNG 파일로 내려받을 수 있어요.',
+      '키보드: Tab으로 이동, Enter로 선택, 상·하 화살표로 그룹 이동, 좌·우 화살표로 항목 바꾸기.',
+    ].join('\n'));
+  });
+
+  // 키보드 단축키
+  document.addEventListener('keydown', (e)=>{
+    const groups = ['#faceChoices','#eyeChoices','#mouthChoices','#bgChoices'].map(sel=>$(sel));
+    let gi = 0;
+    if(e.key==='ArrowUp' || e.key==='ArrowDown'){
+      // 그룹 이동
+      const delta = e.key==='ArrowDown'? 1 : -1;
+      const focus = document.activeElement;
+      const inx = groups.findIndex(g => g.contains(focus));
+      gi = inx<0 ? 0 : clamp(inx+delta, 0, groups.length-1);
+      const target = groups[gi].querySelector('.choice[aria-pressed="true"]') || groups[gi].querySelector('.choice');
+      target?.focus();
+      e.preventDefault();
+    }
+    if(e.key==='ArrowLeft' || e.key==='ArrowRight'){
+      // 항목 이동
+      const container = groups.find(g => g.contains(document.activeElement)) || groups[0];
+      const buttons = $$('.choice', container);
+      const current = buttons.findIndex(b => b.getAttribute('aria-pressed')==='true');
+      const delta = e.key==='ArrowRight' ? 1 : -1;
+      const next = buttons[clamp(current+delta,0,buttons.length-1)];
+      next?.click(); next?.focus();
+      e.preventDefault();
+    }
+  }, {passive:false});
+
+  // 저장 복구
+  loadLocal();
+
+  // 초기 렌더 및 UI 동기화
+  syncPressed();
+  render();
+  live('준비되었습니다. 얼굴, 눈, 입, 배경을 골라 보세요!');
+}
+document.addEventListener('DOMContentLoaded', init);
+
+/* ---------- 3단계 점검(간단 설명) ----------
+ Static Pass: 파일 하나, 전역 충돌 없음, querySelector 모두 존재 확인, innerHTML은 SVG 파츠 생성에만 사용(외부입력 없음).
+ Runtime Pass: 기본 흐름(선택→랜덤→저장→초기화) 수동 테스트용으로 버튼 제공.
+ Hardening Pass: localStorage try/catch, 오디오/진동 실패 무시, 캔버스 저장에 외부 리소스 없음 → CORS 이슈 없음.
+------------------------------------------------ */
+</script>
+</body>
+</html>
